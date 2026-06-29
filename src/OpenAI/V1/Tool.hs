@@ -72,12 +72,29 @@ data ToolChoice
     | ToolChoiceAuto
     | ToolChoiceRequired
     | ToolChoiceTool Tool
+    | ToolChoiceAllowed Text [Text]
+    -- ^ Restrict the model to a SUBSET of the attached tools (Responses API
+    --   @allowed_tools@): @{"type":"allowed_tools","mode":<mode>,"tools":[{"type":"function","name":n},...]}@.
+    --   First arg is @mode@ -- @"auto"@ (may call one of the subset, or none) or
+    --   @"required"@ (must call at least one). The full @tools@ array stays attached,
+    --   so the cached prompt prefix is preserved. A singleton subset with @"required"@
+    --   forces that one tool (covers the "force a specific function" case); /v1/responses
+    --   rejects 'ToolChoiceTool' (it serializes the nested Chat-Completions shape).
     deriving stock (Generic, Show)
 
 instance FromJSON ToolChoice where
     parseJSON "none" = pure ToolChoiceNone
     parseJSON "auto" = pure ToolChoiceAuto
     parseJSON "required" = pure ToolChoiceRequired
+    parseJSON v@(Aeson.Object o) = do
+        mType <- o .:? "type"
+        case mType :: Maybe Text of
+            Just "allowed_tools" -> do
+                mode     <- o .: "mode"
+                toolVals <- o .: "tools"
+                names    <- mapM (Aeson.withObject "allowed tool" (\t -> t .: "name")) (toolVals :: [Aeson.Value])
+                pure (ToolChoiceAllowed mode names)
+            _ -> fmap ToolChoiceTool (parseJSON v)
     parseJSON other = fmap ToolChoiceTool (parseJSON other)
 
 instance ToJSON ToolChoice where
@@ -85,6 +102,12 @@ instance ToJSON ToolChoice where
     toJSON ToolChoiceAuto = "auto"
     toJSON ToolChoiceRequired = "required"
     toJSON (ToolChoiceTool tool) = toJSON tool
+    toJSON (ToolChoiceAllowed mode names) =
+        Aeson.object
+            [ "type" .= ("allowed_tools" :: Text)
+            , "mode" .= mode
+            , "tools" .= map (\n -> Aeson.object [ "type" .= ("function" :: Text), "name" .= n ]) names
+            ]
 
 -- | Code Interpreter container reference
 data CodeInterpreterContainer
