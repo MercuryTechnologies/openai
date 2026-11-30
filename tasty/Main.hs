@@ -70,6 +70,7 @@ import qualified Network.HTTP.Types.Status as HTTP.Status
 import qualified OpenAI.V1 as V1
 import qualified OpenAI.V1.Chat.Completions as Completions
 import qualified OpenAI.V1.Chat.Completions.Stream as ChatStream
+import qualified OpenAI.V1.Decisions as Decisions
 import qualified OpenAI.V1.Files as Files
 import qualified OpenAI.V1.FineTuning.Jobs as Jobs
 import qualified OpenAI.V1.Images.ResponseFormat as ResponseFormat
@@ -100,6 +101,7 @@ main = do
 
   let user = "openai Haskell package"
   let chatModel = "gpt-4o-mini"
+  let decisionModel = "gpt-6-luna"
   let reasoningModel = "gpt-5.2-2025-12-11"
   let ttsModel = "tts-1"
   let Methods {..} = V1.makeMethods clientEnv (Text.pack key) Nothing Nothing
@@ -1238,6 +1240,89 @@ main = do
                 Just _ ->
                   HUnit.assertFailure "Expected JSON object output"
 
+  let decisionsAllQuestionTypesTest =
+        HUnit.testCase "Decisions_all_question_types" do
+          decision <-
+            createDecision
+              Decisions._CreateDecision
+                { Decisions.model = decisionModel
+                , Decisions.input = Decisions.DecisionInputText
+                    "The customer was charged twice for the same order. Billing records confirm two identical charges. The customer can still use the product."
+                , Decisions.questions =
+                    [ Decisions.DecisionQuestionPredicate
+                        { Decisions.instructions = Decisions.DecisionQuestionInstructionsText
+                            "Do the customer report and billing records indicate a duplicate charge?"
+                        , Decisions.name = Just "duplicate_charge"
+                        }
+                    , Decisions.DecisionQuestionChoice
+                        { Decisions.choices =
+                            [ Decisions.DecisionChoiceOption
+                                { Decisions.value = Decisions.DecisionChoiceText "billing"
+                                , Decisions.description = Just "Payments, invoices, duplicate charges, and refunds."
+                                }
+                            , Decisions.DecisionChoiceOption
+                                { Decisions.value = Decisions.DecisionChoiceText "technical"
+                                , Decisions.description = Just "Problems using the product."
+                                }
+                            , Decisions.DecisionChoiceOption
+                                { Decisions.value = Decisions.DecisionChoiceText "other"
+                                , Decisions.description = Just "Requests outside billing and technical support."
+                                }
+                            ]
+                        , Decisions.instructions = Decisions.DecisionQuestionInstructionsText
+                            "Which department should handle this request?"
+                        , Decisions.name = Just "department"
+                        }
+                    , Decisions.DecisionQuestionScore
+                        { Decisions.instructions = Decisions.DecisionQuestionInstructionsText
+                            "How severely is the customer's product usage affected?"
+                        , Decisions.levels =
+                            [ Decisions.DecisionScoreLevel
+                                { Decisions.label = "Unaffected"
+                                , Decisions.description = Just "The product remains usable."
+                                }
+                            , Decisions.DecisionScoreLevel
+                                { Decisions.label = "Degraded"
+                                , Decisions.description = Just "Some functionality is unavailable, but a workaround exists."
+                                }
+                            , Decisions.DecisionScoreLevel
+                                { Decisions.label = "Blocked"
+                                , Decisions.description = Just "The product cannot be used."
+                                }
+                            ]
+                        , Decisions.name = Just "usage_impact"
+                        }
+                    ]
+                }
+
+          case toList (Decisions.answers decision) of
+            [ Decisions.DecisionAnswerPredicate
+                { Decisions.name = Just "duplicate_charge"
+                , Decisions.probability = duplicateProbability
+                }
+              , Decisions.DecisionAnswerChoice
+                { Decisions.name = Just "department"
+                , Decisions.choice = Decisions.DecisionChoiceText department
+                , Decisions.confidence = departmentConfidence
+                , Decisions.choice_probabilities = departmentProbabilities
+                }
+              , Decisions.DecisionAnswerScore
+                { Decisions.name = Just "usage_impact"
+                , Decisions.score = usageImpact
+                , Decisions.confidence = usageImpactConfidence
+                , Decisions.score_probabilities = usageImpactProbabilities
+                }
+              ] -> do
+                HUnit.assertBool "Expected duplicate charge probability above 0.5" (duplicateProbability > 0.5)
+                HUnit.assertEqual "Expected billing department" "billing" department
+                HUnit.assertBool "Expected department confidence in range" (departmentConfidence >= 0 && departmentConfidence <= 1)
+                HUnit.assertEqual "Expected one probability per department" 3 (length departmentProbabilities)
+                HUnit.assertBool "Expected usage impact score in range" (usageImpact >= 0 && usageImpact <= 2)
+                HUnit.assertBool "Expected usage impact confidence in range" (usageImpactConfidence >= 0 && usageImpactConfidence <= 1)
+                HUnit.assertEqual "Expected one probability per score level" 3 (length usageImpactProbabilities)
+            answers ->
+              HUnit.assertFailure ("Unexpected Decisions answers: " <> show answers)
+
   let tests =
           speechTests
             <> [ transcriptionTest,
@@ -1260,6 +1345,7 @@ main = do
                responsesReasoningInputTest,
                responsesVerbosityTest,
                responsesTextJSONSchemaTest,
+               decisionsAllQuestionTypesTest,
                responsesStreamingHaikuTest,
                responsesCodeInterpreterStreamingTest,
                assistantsTest,

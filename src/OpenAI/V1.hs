@@ -49,8 +49,8 @@ module OpenAI.V1
 
 import Control.Monad (foldM)
 import Control.Monad.IO.Class (liftIO)
-import Data.Foldable (toList)
 import Data.ByteString.Char8 ()
+import Data.Foldable (toList)
 import Data.Proxy (Proxy(..))
 import OpenAI.Prelude
 import OpenAI.V1.Audio.Speech (CreateSpeech)
@@ -58,6 +58,7 @@ import OpenAI.V1.Audio.Transcriptions (CreateTranscription, TranscriptionObject)
 import OpenAI.V1.Audio.Translations (CreateTranslation, TranslationObject)
 import OpenAI.V1.Batches (BatchID, BatchObject, CreateBatch)
 import OpenAI.V1.Chat.Completions (ChatCompletionObject, CreateChatCompletion)
+import OpenAI.V1.Decisions (CreateDecision, Decision)
 import OpenAI.V1.DeletionStatus (DeletionStatus)
 import OpenAI.V1.Embeddings (CreateEmbeddings, EmbeddingObject)
 import OpenAI.V1.Files (FileID, FileObject, UploadFile)
@@ -81,8 +82,8 @@ import OpenAI.V1.Assistants
     (AssistantID, AssistantObject, CreateAssistant, ModifyAssistant)
 import OpenAI.V1.ChatKit
     ( CancelChatSession
-    , CreateChatKitSession
     , ChatSessionObject
+    , CreateChatKitSession
     , SessionID
     , ThreadItem
     )
@@ -142,6 +143,7 @@ import qualified OpenAI.V1.Batches as Batches
 import qualified OpenAI.V1.Chat.Completions as Chat.Completions
 import qualified OpenAI.V1.Chat.Completions.Stream as Chat.Completions.Stream
 import qualified OpenAI.V1.ChatKit as ChatKit
+import qualified OpenAI.V1.Decisions as Decisions
 import qualified OpenAI.V1.Embeddings as Embeddings
 import qualified OpenAI.V1.Files as Files
 import qualified OpenAI.V1.FineTuning.Jobs as FineTuning.Jobs
@@ -218,6 +220,7 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
             :<|>  cancelResponse
             :<|>  listResponseInputItems_
             )
+      :<|>  createDecision
       :<|>  createEmbeddings_
       :<|>  (     createFineTuningJob
             :<|>  listFineTuningJobs_
@@ -320,7 +323,7 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
         result <- Client.runClientM clientM clientEnv
         case result of
             Left exception -> Exception.throwIO exception
-            Right a -> return a
+            Right a        -> return a
 
     toVector :: IO (ListOf a) -> IO (Vector a)
     toVector = fmap adapt
@@ -558,12 +561,12 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
                 clientEnv
         case result of
             Left exception -> Exception.throwIO exception
-            Right _ -> pure ()
+            Right _        -> pure ()
 
     normalizePath p = case p of
-        "" -> ""
+        ""      -> ""
         ('/':_) -> p
-        _ -> '/':p
+        _       -> '/':p
 
     adaptHeaders
         :: [(CI.CI SBS.ByteString, SBS.ByteString)]
@@ -577,12 +580,12 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
 
     decodeText bytes =
         case Text.Encoding.decodeUtf8' bytes of
-            Left _ -> Text.pack (S8.unpack bytes)
+            Left _     -> Text.pack (S8.unpack bytes)
             Right text -> text
 
     stripCR bs = case S8.unsnoc bs of
         Just (initBs, '\r') -> initBs
-        _ -> bs
+        _                   -> bs
 
     unsnoc [] = Nothing
     unsnoc xs = Just (init xs, last xs)
@@ -665,6 +668,7 @@ data Methods = Methods
         -> (Responses.ResponseWithMetadata () -> IO ())
         -> (Either Text Responses.ResponseStreamEvent -> IO ())
         -> IO ()
+    , createDecision :: CreateDecision -> IO Decision
     , createFineTuningJob :: CreateFineTuningJob -> IO JobObject
     , listFineTuningJobs
         :: Maybe Text
@@ -880,6 +884,7 @@ type API
             :<|>  Chat.Completions.API
             :<|>  ChatKit.API
             :<|>  Responses.API
+            :<|>  Decisions.API
             :<|>  Embeddings.API
             :<|>  FineTuning.Jobs.API
             :<|>  Batches.API

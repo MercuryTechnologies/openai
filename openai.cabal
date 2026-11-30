@@ -59,6 +59,7 @@ library
                         OpenAI.V1.ChatKit
                         OpenAI.V1.ChunkingStrategy
                         OpenAI.V1.DeletionStatus
+                        OpenAI.V1.Decisions
                         OpenAI.V1.Embeddings
                         OpenAI.V1.Error
                         OpenAI.V1.Files
