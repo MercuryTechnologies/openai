@@ -24,7 +24,13 @@ import           OpenAI.V1.AutoOr (AutoOr(..))
 import           OpenAI.V1.Batches (BatchObject(..), CreateBatch(..))
 import           OpenAI.V1.Chat.Completions
     (CreateChatCompletion(..), Modality(..))
-import           OpenAI.V1.Embeddings (CreateEmbeddings(..), EncodingFormat(..))
+import           OpenAI.V1.Embeddings
+    ( CreateEmbeddings(..)
+    , CreateEmbeddingsResponse(..)
+    , EmbeddingUsage(..)
+    , EncodingFormat(..)
+    , OneOrMany(..)
+    )
 import           OpenAI.V1.Files (FileObject(..), Order(..), UploadFile(..))
 import           OpenAI.V1.Images.Edits (CreateImageEdit(..))
 import           OpenAI.V1.Images.Generations (CreateImage(..))
@@ -384,7 +390,7 @@ main = do
                       where
                         accChoice ChatStream.ChunkChoice{ ChatStream.delta = d } = case ChatStream.delta_content d of
                             Just content -> IORef.modifyIORef' acc (<> content)
-                            Nothing -> Concurrent.putMVar done ()
+                            Nothing      -> Concurrent.putMVar done ()
 
               createChatCompletionStreamTyped req onEvent
 
@@ -397,17 +403,19 @@ main = do
 
   let embeddingsTest = do
         HUnit.testCase "Create embedding" do
-          _ <-
+          CreateEmbeddingsResponse{data_ = embeddings, usage = EmbeddingUsage{..}} <-
             createEmbeddings
               CreateEmbeddings
-                { input = "Hello, world!",
+                { input = Many ["Hello, world!", "Goodbye, world!"],
                   model = "text-embedding-3-small",
                   encoding_format = Just Float,
                   dimensions = Just 1024,
                   user = Just user
                 }
 
-          return ()
+          HUnit.assertEqual "Expected one embedding per input" 2 (length embeddings)
+          HUnit.assertBool "Expected positive prompt token usage" (prompt_tokens > 0)
+          HUnit.assertEqual "Embedding total tokens should equal prompt tokens" prompt_tokens total_tokens
 
   let fineTuningTest = do
         HUnit.testCase "Fine-tuning and File operations - maximal" do
@@ -1166,7 +1174,7 @@ main = do
                 (Responses.verbosity cfg)
 
           let finalText = case responseOutputText of
-                Just t -> Just t
+                Just t  -> Just t
                 Nothing -> fallbackText
 
           case finalText of

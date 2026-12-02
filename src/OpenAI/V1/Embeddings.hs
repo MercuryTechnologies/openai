@@ -3,16 +3,33 @@ module OpenAI.V1.Embeddings
     ( -- * Main types
       CreateEmbeddings(..)
     , _CreateEmbeddings
+    , CreateEmbeddingsResponse(..)
     , EmbeddingObject(..)
       -- * Other types
     , EncodingFormat(..)
+    , EmbeddingUsage(..)
+    , OneOrMany(..)
       -- * Servant
     , API
     ) where
 
+import Control.Applicative ((<|>))
+
 import OpenAI.Prelude
-import OpenAI.V1.ListOf
 import OpenAI.V1.Models (Model)
+
+-- | A value accepted either on its own or as a non-empty JSON array.
+data OneOrMany a
+    = One a
+    | Many (NonEmpty a)
+    deriving stock (Generic, Show)
+
+instance FromJSON a => FromJSON (OneOrMany a) where
+    parseJSON value = (One <$> parseJSON value) <|> (Many <$> parseJSON value)
+
+instance ToJSON a => ToJSON (OneOrMany a) where
+    toJSON (One value)   = toJSON value
+    toJSON (Many values) = toJSON values
 
 -- | The format to return the embeddings in
 data EncodingFormat = Float | Base64
@@ -26,11 +43,11 @@ instance ToJSON EncodingFormat where
 
 -- | Request body for @\/v1\/embeddings@
 data CreateEmbeddings = CreateEmbeddings
-    { input :: Text
-    , model :: Model
+    { input           :: OneOrMany Text
+    , model           :: Model
     , encoding_format :: Maybe EncodingFormat
-    , dimensions :: Maybe Natural
-    , user :: Maybe Text
+    , dimensions      :: Maybe Natural
+    , user            :: Maybe Text
     } deriving stock (Generic, Show)
       deriving anyclass (FromJSON, ToJSON)
 
@@ -42,11 +59,27 @@ _CreateEmbeddings = CreateEmbeddings
     , user = Nothing
     }
 
+-- | Response body for @\/v1\/embeddings@.
+data CreateEmbeddingsResponse = CreateEmbeddingsResponse
+    { data_  :: Vector EmbeddingObject
+    , model  :: Model
+    , object :: Text
+    , usage  :: EmbeddingUsage
+    } deriving stock (Generic, Show)
+      deriving anyclass (FromJSON, ToJSON)
+
+-- | Token usage for an embeddings request.
+data EmbeddingUsage = EmbeddingUsage
+    { prompt_tokens :: Natural
+    , total_tokens  :: Natural
+    } deriving stock (Generic, Show)
+      deriving anyclass (FromJSON, ToJSON)
+
 -- | The embedding object
 data EmbeddingObject = EmbbeddingObject
-    { index :: Natural
+    { index     :: Natural
     , embedding :: Vector Double
-    , object :: Text
+    , object    :: Text
     } deriving stock (Generic, Show)
       deriving anyclass (FromJSON, ToJSON)
 
@@ -54,4 +87,4 @@ data EmbeddingObject = EmbbeddingObject
 type API =
         "embeddings"
     :>  ReqBody '[JSON] CreateEmbeddings
-    :>  Post '[JSON] (ListOf EmbeddingObject)
+    :>  Post '[JSON] CreateEmbeddingsResponse

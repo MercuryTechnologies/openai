@@ -60,7 +60,7 @@ import OpenAI.V1.Batches (BatchID, BatchObject, CreateBatch)
 import OpenAI.V1.Chat.Completions (ChatCompletionObject, CreateChatCompletion)
 import OpenAI.V1.Decisions (CreateDecision, Decision)
 import OpenAI.V1.DeletionStatus (DeletionStatus)
-import OpenAI.V1.Embeddings (CreateEmbeddings, EmbeddingObject)
+import OpenAI.V1.Embeddings (CreateEmbeddings, CreateEmbeddingsResponse)
 import OpenAI.V1.Files (FileID, FileObject, UploadFile)
 import OpenAI.V1.Images.Edits (CreateImageEdit)
 import OpenAI.V1.Images.Generations (CreateImage)
@@ -221,7 +221,7 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
             :<|>  listResponseInputItems_
             )
       :<|>  createDecision
-      :<|>  createEmbeddings_
+      :<|>  createEmbeddings
       :<|>  (     createFineTuningJob
             :<|>  listFineTuningJobs_
             :<|>  listFineTuningEvents_
@@ -335,7 +335,6 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
     createResponse a = run (createResponseClientM a)
     createResponseWithMetadata a =
         runWithMetadata (createResponseClientM a)
-    createEmbeddings a = toVector (createEmbeddings_ a)
     listFineTuningJobs a b = toVector (listFineTuningJobs_ a b)
     listFineTuningEvents a b c = toVector (listFineTuningEvents_ a b c)
     listFineTuningCheckpoints a b c =
@@ -658,7 +657,7 @@ data Methods = Methods
         -> (Responses.ResponseWithMetadata () -> IO ())
         -> (Either Text Aeson.Value -> IO ())
         -> IO ()
-    , createEmbeddings :: CreateEmbeddings -> IO (Vector EmbeddingObject)
+    , createEmbeddings :: CreateEmbeddings -> IO CreateEmbeddingsResponse
     , createResponseStreamTyped
         :: CreateResponse
         -> (Either Text Responses.ResponseStreamEvent -> IO ())
