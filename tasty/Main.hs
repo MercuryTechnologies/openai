@@ -9,85 +9,90 @@
 
 module Main where
 
-import           Control.Exception (SomeException, catch)
-import           Data.Aeson ((.=))
-import qualified Data.Aeson as Aeson
-import qualified Data.Aeson.KeyMap as KeyMap
-import           Data.Foldable (toList)
-import           Data.Maybe (isJust, listToMaybe)
-import           OpenAI.V1 (Methods(..))
-import           OpenAI.V1.Audio.Speech
-    (CreateSpeech(..), Voice(..), _CreateSpeech)
-import           OpenAI.V1.Audio.Transcriptions (CreateTranscription(..))
-import           OpenAI.V1.Audio.Translations (CreateTranslation(..))
-import           OpenAI.V1.AutoOr (AutoOr(..))
-import           OpenAI.V1.Batches (BatchObject(..), CreateBatch(..))
-import           OpenAI.V1.Chat.Completions
-    (CreateChatCompletion(..), Modality(..))
-import           OpenAI.V1.Embeddings
-    ( CreateEmbeddings(..)
-    , CreateEmbeddingsResponse(..)
-    , EmbeddingUsage(..)
-    , EncodingFormat(..)
-    , OneOrMany(..)
-    )
-import           OpenAI.V1.Files (FileObject(..), Order(..), UploadFile(..))
-import           OpenAI.V1.Images.Edits (CreateImageEdit(..))
-import           OpenAI.V1.Images.Generations (CreateImage(..))
-import           OpenAI.V1.Images.Variations (CreateImageVariation(..))
-import           OpenAI.V1.Message (Message(..))
-import           OpenAI.V1.Moderations (CreateModeration(..))
-import           OpenAI.V1.Threads.Messages
-    (MessageObject(..), ModifyMessage(..))
-import           OpenAI.V1.Tool
-    (CodeInterpreterContainer(..), Tool(..), ToolChoice(..))
-import           OpenAI.V1.ToolCall (ToolCall(..))
-import           Prelude hiding (id)
+import           Control.Exception                  (SomeException, catch)
+import           Data.Aeson                         ((.=))
+import qualified Data.Aeson                         as Aeson
+import qualified Data.Aeson.KeyMap                  as KeyMap
+import           Data.Foldable                      (toList)
+import           Data.Maybe                         (isJust, listToMaybe)
+import           OpenAI.V1                          (Methods (..))
+import           OpenAI.V1.Audio.Speech             (CreateSpeech (..),
+                                                     Voice (..), _CreateSpeech)
+import           OpenAI.V1.Audio.Transcriptions     (CreateTranscription (..))
+import           OpenAI.V1.Audio.Translations       (CreateTranslation (..))
+import           OpenAI.V1.AutoOr                   (AutoOr (..))
+import           OpenAI.V1.Batches                  (BatchObject (..),
+                                                     CreateBatch (..))
+import           OpenAI.V1.Chat.Completions         (CreateChatCompletion (..),
+                                                     Modality (..))
+import           OpenAI.V1.Embeddings               (CreateEmbeddings (..),
+                                                     CreateEmbeddingsResponse (..),
+                                                     EmbeddingUsage (..),
+                                                     EncodingFormat (..),
+                                                     OneOrMany (..))
+import           OpenAI.V1.Files                    (FileObject (..),
+                                                     Order (..),
+                                                     UploadFile (..))
+import           OpenAI.V1.Images.Edits             (CreateImageEdit (..))
+import           OpenAI.V1.Images.Generations       (CreateImage (..))
+import           OpenAI.V1.Images.Variations        (CreateImageVariation (..))
+import           OpenAI.V1.Message                  (Message (..))
+import           OpenAI.V1.Moderations              (CreateModeration (..))
+import           OpenAI.V1.Threads.Messages         (MessageObject (..),
+                                                     ModifyMessage (..))
+import           OpenAI.V1.Tool                     (CodeInterpreterContainer (..),
+                                                     Tool (..), ToolChoice (..))
+import           OpenAI.V1.ToolCall                 (ToolCall (..))
+import           Prelude                            hiding (id)
 
-import OpenAI.V1.Assistants
-    (AssistantObject(..), CreateAssistant(..), ModifyAssistant(..))
-import OpenAI.V1.FineTuning.Jobs
-    (CreateFineTuningJob(..), Hyperparameters(..), JobObject(..))
-import OpenAI.V1.Threads
-    (ModifyThread(..), Thread(..), ThreadID(..), ThreadObject(..))
-import OpenAI.V1.Threads.Runs
-    (CreateRun(..), ModifyRun(..), RunID(..), RunObject(..), Status(..))
-import OpenAI.V1.Uploads
-    ( AddUploadPart(..)
-    , CompleteUpload(..)
-    , CreateUpload(..)
-    , PartObject(..)
-    , UploadObject(..)
-    )
-import OpenAI.V1.VectorStores
-    (CreateVectorStore(..), ModifyVectorStore(..), VectorStoreObject(..))
-import OpenAI.V1.VectorStores.FileBatches
-    (CreateVectorStoreFileBatch(..), VectorStoreFilesBatchObject(..))
-import OpenAI.V1.VectorStores.Files
-    (CreateVectorStoreFile(..), VectorStoreFileObject(..))
+import           OpenAI.V1.Assistants               (AssistantObject (..),
+                                                     CreateAssistant (..),
+                                                     ModifyAssistant (..))
+import           OpenAI.V1.FineTuning.Jobs          (CreateFineTuningJob (..),
+                                                     Hyperparameters (..),
+                                                     JobObject (..))
+import           OpenAI.V1.Threads                  (ModifyThread (..),
+                                                     Thread (..), ThreadID (..),
+                                                     ThreadObject (..))
+import           OpenAI.V1.Threads.Runs             (CreateRun (..),
+                                                     ModifyRun (..), RunID (..),
+                                                     RunObject (..),
+                                                     Status (..))
+import           OpenAI.V1.Uploads                  (AddUploadPart (..),
+                                                     CompleteUpload (..),
+                                                     CreateUpload (..),
+                                                     PartObject (..),
+                                                     UploadObject (..))
+import           OpenAI.V1.VectorStores             (CreateVectorStore (..),
+                                                     ModifyVectorStore (..),
+                                                     VectorStoreObject (..))
+import           OpenAI.V1.VectorStores.FileBatches (CreateVectorStoreFileBatch (..),
+                                                     VectorStoreFilesBatchObject (..))
+import           OpenAI.V1.VectorStores.Files       (CreateVectorStoreFile (..),
+                                                     VectorStoreFileObject (..))
 
-import qualified Control.Concurrent as Concurrent
-import qualified Data.IORef as IORef
-import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Text.Encoding
-import qualified Network.HTTP.Client as HTTP.Client
-import qualified Network.HTTP.Client.TLS as TLS
-import qualified Network.HTTP.Types.Status as HTTP.Status
-import qualified OpenAI.V1 as V1
-import qualified OpenAI.V1.Chat.Completions as Completions
-import qualified OpenAI.V1.Chat.Completions.Stream as ChatStream
-import qualified OpenAI.V1.Decisions as Decisions
-import qualified OpenAI.V1.Files as Files
-import qualified OpenAI.V1.FineTuning.Jobs as Jobs
-import qualified OpenAI.V1.Images.ResponseFormat as ResponseFormat
-import qualified OpenAI.V1.Responses as Responses
-import qualified OpenAI.V1.Tool as Tool
-import qualified OpenAI.V1.ToolCall as ToolCall
-import qualified Servant.Client as Client
-import qualified Servant.Client.Core.Response as Client.Response
-import qualified System.Environment as Environment
-import qualified Test.Tasty as Tasty
-import qualified Test.Tasty.HUnit as HUnit
+import qualified Control.Concurrent                 as Concurrent
+import qualified Data.IORef                         as IORef
+import qualified Data.Text                          as Text
+import qualified Data.Text.Encoding                 as Text.Encoding
+import qualified Network.HTTP.Client                as HTTP.Client
+import qualified Network.HTTP.Client.TLS            as TLS
+import qualified Network.HTTP.Types.Status          as HTTP.Status
+import qualified OpenAI.V1                          as V1
+import qualified OpenAI.V1.Chat.Completions         as Completions
+import qualified OpenAI.V1.Chat.Completions.Stream  as ChatStream
+import qualified OpenAI.V1.Decisions                as Decisions
+import qualified OpenAI.V1.Files                    as Files
+import qualified OpenAI.V1.FineTuning.Jobs          as Jobs
+import qualified OpenAI.V1.Images.ResponseFormat    as ResponseFormat
+import qualified OpenAI.V1.Responses                as Responses
+import qualified OpenAI.V1.Tool                     as Tool
+import qualified OpenAI.V1.ToolCall                 as ToolCall
+import qualified Servant.Client                     as Client
+import qualified Servant.Client.Core.Response       as Client.Response
+import qualified System.Environment                 as Environment
+import qualified Test.Tasty                         as Tasty
+import qualified Test.Tasty.HUnit                   as HUnit
 
 main :: IO ()
 main = do
@@ -400,6 +405,15 @@ main = do
 
               return ()
 
+
+  let embeddingResponseCodecTest =
+        HUnit.testCase "Decode embedding response" do
+          let responseJson =
+                "{\"data\":[{\"index\":0,\"embedding\":[0.1],\"object\":\"embedding\"}],\"model\":\"text-embedding-3-small\",\"object\":\"list\",\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}"
+          case Aeson.eitherDecode responseJson of
+            Left err -> HUnit.assertFailure ("Failed to decode embedding response: " <> err)
+            Right (CreateEmbeddingsResponse{data_ = decodedEmbeddings}) ->
+              HUnit.assertEqual "Expected data field to decode" 1 (length decodedEmbeddings)
 
   let embeddingsTest = do
         HUnit.testCase "Create embedding" do
@@ -1339,6 +1353,7 @@ main = do
                completionsMinimalReasoningTest,
                completionsMaximalTest,
                chatCompletionStreamingHaikuTest,
+               embeddingResponseCodecTest,
                embeddingsTest,
                fineTuningTest,
                batchesTest,

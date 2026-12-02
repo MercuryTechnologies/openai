@@ -13,10 +13,10 @@ module OpenAI.V1.Embeddings
     , API
     ) where
 
-import Control.Applicative ((<|>))
+import           Control.Applicative ((<|>))
 
-import OpenAI.Prelude
-import OpenAI.V1.Models (Model)
+import           OpenAI.Prelude
+import           OpenAI.V1.Models    (Model)
 
 -- | A value accepted either on its own or as a non-empty JSON array.
 data OneOrMany a
@@ -66,7 +66,12 @@ data CreateEmbeddingsResponse = CreateEmbeddingsResponse
     , object :: Text
     , usage  :: EmbeddingUsage
     } deriving stock (Generic, Show)
-      deriving anyclass (FromJSON, ToJSON)
+
+instance FromJSON CreateEmbeddingsResponse where
+    parseJSON = genericParseJSON aesonOptions
+
+instance ToJSON CreateEmbeddingsResponse where
+    toJSON = genericToJSON aesonOptions
 
 -- | Token usage for an embeddings request.
 data EmbeddingUsage = EmbeddingUsage
