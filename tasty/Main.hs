@@ -543,7 +543,7 @@ main = do
             createImage
               CreateImage
                 { prompt = "A baby panda",
-                  model = Just "gpt-image-1",
+                  model = Just "gpt-image-2",
                   n = Just 1,
                   quality = Nothing,
                   response_format = Nothing,
@@ -562,7 +562,7 @@ main = do
                 { image = "tasty/data/v1/images/image.png",
                   prompt = "The panda should be greener",
                   mask = Nothing,
-                  model = Just "gpt-image-1",
+                  model = Just "gpt-image-2",
                   n = Nothing,
                   size = Nothing,
                   response_format = Nothing,
@@ -579,7 +579,7 @@ main = do
                 { image = "tasty/data/v1/images/image.png",
                   prompt = "The panda should be greener",
                   mask = Nothing,
-                  model = Just "gpt-image-1",
+                  model = Just "gpt-image-2",
                   n = Just 1,
                   size = Just "1024x1024",
                   response_format = Nothing,
