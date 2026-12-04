@@ -29,23 +29,14 @@ import           OpenAI.V1.Files (FileObject(..), Order(..), UploadFile(..))
 import           OpenAI.V1.Images.Edits (CreateImageEdit(..))
 import           OpenAI.V1.Images.Generations (CreateImage(..))
 import           OpenAI.V1.Images.Variations (CreateImageVariation(..))
-import           OpenAI.V1.Message (Message(..))
 import           OpenAI.V1.Moderations (CreateModeration(..))
-import           OpenAI.V1.Threads.Messages
-    (MessageObject(..), ModifyMessage(..))
 import           OpenAI.V1.Tool
     (CodeInterpreterContainer(..), Tool(..), ToolChoice(..))
 import           OpenAI.V1.ToolCall (ToolCall(..))
 import           Prelude hiding (id)
 
-import OpenAI.V1.Assistants
-    (AssistantObject(..), CreateAssistant(..), ModifyAssistant(..))
 import OpenAI.V1.FineTuning.Jobs
     (CreateFineTuningJob(..), Hyperparameters(..), JobObject(..))
-import OpenAI.V1.Threads
-    (ModifyThread(..), Thread(..), ThreadID(..), ThreadObject(..))
-import OpenAI.V1.Threads.Runs
-    (CreateRun(..), ModifyRun(..), RunID(..), RunObject(..), Status(..))
 import OpenAI.V1.Uploads
     ( AddUploadPart(..)
     , CompleteUpload(..)
@@ -629,206 +620,6 @@ main = do
 
           return ()
 
-  let assistantsTest = do
-        HUnit.testCase "Assistant operations" do
-          AssistantObject {id} <-
-            createAssistant
-              CreateAssistant
-                { model = chatModel,
-                  name = Nothing,
-                  description = Nothing,
-                  instructions = Nothing,
-                  tools = Nothing,
-                  tool_resources = Nothing,
-                  metadata = Nothing,
-                  temperature = Nothing,
-                  top_p = Nothing,
-                  response_format = Nothing
-                }
-
-          _ <- listAssistants Nothing Nothing Nothing Nothing
-
-          _ <- retrieveAssistant id
-
-          _ <-
-            modifyAssistant
-              id
-              ModifyAssistant
-                { model = chatModel,
-                  name = Nothing,
-                  description = Nothing,
-                  instructions = Nothing,
-                  tools = Nothing,
-                  tool_resources = Nothing,
-                  metadata = Nothing,
-                  temperature = Nothing,
-                  top_p = Nothing,
-                  response_format = Nothing
-                }
-
-          _ <- deleteAssistant id
-
-          return ()
-
-  let assistantsWithCodeInterpreterTest = do
-        HUnit.testCase "Assistant with code interpreter tool" do
-          -- Create an assistant enabling the code interpreter tool (no explicit container)
-          AssistantObject {id = aid} <-
-            createAssistant
-              CreateAssistant
-                { model = chatModel,
-                  name = Nothing,
-                  description = Nothing,
-                  instructions = Nothing,
-                  tools = Just [Tool.codeInterpreter],
-                  tool_resources = Nothing,
-                  metadata = Nothing,
-                  temperature = Nothing,
-                  top_p = Nothing,
-                  response_format = Nothing
-                }
-
-          -- Fetch and then delete to ensure the round trip works
-          _ <- retrieveAssistant aid
-          _ <- deleteAssistant aid
-          return ()
-
-  let messagesTest = do
-        HUnit.testCase "Message operations" do
-          ThreadObject {id = threadId} <-
-            createThread
-              Thread
-                { messages =
-                    Just
-                      [ User
-                          { content = ["Hi, how can I help you!"],
-                            attachments = Nothing,
-                            metadata = Nothing
-                          }
-                      ],
-                  tool_resources = Nothing,
-                  metadata = Nothing
-                }
-
-          MessageObject {id = messageId} <-
-            createMessage
-              threadId
-              User
-                { content = ["What is the capital of France?"],
-                  attachments = Nothing,
-                  metadata = Nothing
-                }
-
-          _ <- retrieveMessage threadId messageId
-
-          _ <-
-            modifyMessage
-              threadId
-              messageId
-              ModifyMessage
-                { metadata = Nothing
-                }
-
-          _ <- deleteMessage threadId messageId
-
-          _ <- deleteThread threadId
-
-          return ()
-
-  let waitForRunCompletion :: ThreadID -> RunID -> IO ()
-      waitForRunCompletion threadId runId = do
-        RunObject {status} <- retrieveRun threadId runId
-        case status of
-          In_Progress -> do
-            Concurrent.threadDelay 1000000 -- Wait 1 second
-            waitForRunCompletion threadId runId
-          Queued -> do
-            Concurrent.threadDelay 1000000 -- Wait 1 second
-            waitForRunCompletion threadId runId
-          _ -> return () -- Run is completed, failed, cancelled, etc.
-  let threadsRunsStepsTest = do
-        HUnit.testCase "Thread/Run/Step operations" do
-          ThreadObject {id = threadId} <-
-            createThread
-              Thread
-                { messages =
-                    Just
-                      [ User
-                          { content = ["Hello, world!"],
-                            attachments = Nothing,
-                            metadata = Nothing
-                          }
-                      ],
-                  tool_resources = Nothing,
-                  metadata = Nothing
-                }
-
-          _ <- retrieveThread threadId
-
-          _ <-
-            modifyThread
-              threadId
-              ModifyThread
-                { tool_resources = Nothing,
-                  metadata = Nothing
-                }
-
-          AssistantObject {id = assistantId} <-
-            createAssistant
-              CreateAssistant
-                { model = chatModel,
-                  name = Nothing,
-                  description = Nothing,
-                  instructions = Nothing,
-                  tools = Nothing,
-                  tool_resources = Nothing,
-                  metadata = Nothing,
-                  temperature = Nothing,
-                  top_p = Nothing,
-                  response_format = Nothing
-                }
-
-          RunObject {id = runId} <-
-            createRun
-              threadId
-              Nothing
-              CreateRun
-                { assistant_id = assistantId,
-                  model = Nothing,
-                  instructions = Nothing,
-                  additional_instructions = Nothing,
-                  additional_messages = Nothing,
-                  tools = Nothing,
-                  metadata = Nothing,
-                  temperature = Nothing,
-                  top_p = Nothing,
-                  max_prompt_tokens = Nothing,
-                  max_completion_tokens = Nothing,
-                  truncation_strategy = Nothing,
-                  tool_choice = Nothing,
-                  parallel_tool_calls = Nothing,
-                  response_format = Nothing
-                }
-
-          _ <- listRuns threadId Nothing Nothing Nothing Nothing
-
-          _ <- retrieveRun threadId runId
-
-          -- Wait for the run to complete before trying to modify it
-          waitForRunCompletion threadId runId
-
-          _ <-
-            modifyRun
-              threadId
-              runId
-              ModifyRun
-                { metadata = Nothing
-                }
-
-          _ <- deleteThread threadId
-
-          return ()
-
   let vectorStoreFilesTest = do
         HUnit.testCase "Vector store file and batch operations" do
           FileObject {id = seedFileId} <-
@@ -1362,10 +1153,6 @@ main = do
                decisionsTest,
                responsesStreamingHaikuTest,
                responsesCodeInterpreterStreamingTest,
-               assistantsTest,
-               assistantsWithCodeInterpreterTest,
-               messagesTest,
-               threadsRunsStepsTest,
                vectorStoreFilesTest
              ]
 
