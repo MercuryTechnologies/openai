@@ -70,6 +70,7 @@ import qualified Network.HTTP.Types.Status as HTTP.Status
 import qualified OpenAI.V1 as V1
 import qualified OpenAI.V1.Chat.Completions as Completions
 import qualified OpenAI.V1.Chat.Completions.Stream as ChatStream
+import qualified OpenAI.V1.Decisions as Decisions
 import qualified OpenAI.V1.Files as Files
 import qualified OpenAI.V1.FineTuning.Jobs as Jobs
 import qualified OpenAI.V1.Images.ResponseFormat as ResponseFormat
@@ -1238,6 +1239,104 @@ main = do
                 Just _ ->
                   HUnit.assertFailure "Expected JSON object output"
 
+  let decisionsTest =
+        HUnit.testCase "Decisions - all question types" do
+          Decisions.Decision{ Decisions.answers } <-
+            createDecision
+              Decisions._CreateDecision
+                { Decisions.model = "gpt-6-luna"
+                , Decisions.input =
+                    [ Decisions.Item_Message
+                        { Decisions.role = Decisions.User
+                        , Decisions.content =
+                            [ "I was charged twice for order 1234, but the product still works." ]
+                        , Decisions.phase = Nothing
+                        }
+                    , Decisions.Item_Function_Call
+                        { Decisions.id = Nothing
+                        , Decisions.call_id = "call_billing"
+                        , Decisions.namespace = Nothing
+                        , Decisions.name = "lookup_charges"
+                        , Decisions.arguments = "{\"order\":\"1234\"}"
+                        , Decisions.status = Just Decisions.Status_Completed
+                        }
+                    , Decisions.Item_Function_Call_Output
+                        { Decisions.id = Nothing
+                        , Decisions.call_id = "call_billing"
+                        , Decisions.output =
+                            [ "Two identical charges of $20.00 were found for order 1234." ]
+                        , Decisions.status = Nothing
+                        }
+                    ]
+                , Decisions.questions =
+                    [ Decisions.Question_Predicate
+                        { Decisions.name = Just "duplicate_charge"
+                        , Decisions.instructions =
+                            [ "Do the customer report and billing records indicate a duplicate charge?" ]
+                        }
+                    , Decisions.Question_Choice
+                        { Decisions.name = Just "department"
+                        , Decisions.instructions =
+                            [ "Which department should handle this request?" ]
+                        , Decisions.choices =
+                            [ Decisions.Choice
+                                { Decisions.value = "billing"
+                                , Decisions.description =
+                                    Just "Payments, invoices, duplicate charges, and refunds."
+                                }
+                            , Decisions.Choice
+                                { Decisions.value = "technical"
+                                , Decisions.description = Nothing
+                                }
+                            ]
+                        }
+                    , Decisions.Question_Score
+                        { Decisions.name = Just "usage_impact"
+                        , Decisions.instructions =
+                            [ "How severely is the customer's product usage affected?" ]
+                        , Decisions.levels =
+                            [ Decisions.Level
+                                { Decisions.label = "Unaffected"
+                                , Decisions.description = Nothing
+                                }
+                            , Decisions.Level
+                                { Decisions.label = "Degraded"
+                                , Decisions.description =
+                                    Just "Some functionality is unavailable."
+                                }
+                            , Decisions.Level
+                                { Decisions.label = "Blocked"
+                                , Decisions.description = Nothing
+                                }
+                            ]
+                        }
+                    ]
+                }
+
+          case toList answers of
+            [ Decisions.Answer_Predicate
+                { Decisions.name = Just "duplicate_charge"
+                , Decisions.probability
+                }
+              , Decisions.Answer_Choice
+                { Decisions.name = Just "department"
+                , Decisions.choice
+                , Decisions.choice_probabilities
+                }
+              , Decisions.Answer_Score
+                { Decisions.name = Just "usage_impact"
+                , Decisions.score
+                , Decisions.score_probabilities
+                }
+              ] -> do
+                HUnit.assertBool "Expected a likely duplicate charge" (probability > 0.5)
+                HUnit.assertEqual "Expected the billing department" "billing" choice
+                HUnit.assertEqual "Expected one probability per choice" 2 (length choice_probabilities)
+                HUnit.assertBool "Expected a score within the level range" (0 <= score && score <= 2)
+                HUnit.assertEqual "Expected one probability per level" 3 (length score_probabilities)
+            _ ->
+              HUnit.assertFailure ("Unexpected answers: " <> show answers)
+
   let tests =
           speechTests
             <> [ transcriptionTest,
@@ -1260,6 +1359,7 @@ main = do
                responsesReasoningInputTest,
                responsesVerbosityTest,
                responsesTextJSONSchemaTest,
+               decisionsTest,
                responsesStreamingHaikuTest,
                responsesCodeInterpreterStreamingTest,
                assistantsTest,
