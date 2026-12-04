@@ -58,6 +58,7 @@ import OpenAI.V1.Audio.Transcriptions (CreateTranscription, TranscriptionObject)
 import OpenAI.V1.Audio.Translations (CreateTranslation, TranslationObject)
 import OpenAI.V1.Batches (BatchID, BatchObject, CreateBatch)
 import OpenAI.V1.Chat.Completions (ChatCompletionObject, CreateChatCompletion)
+import OpenAI.V1.Decisions (CreateDecision, Decision)
 import OpenAI.V1.DeletionStatus (DeletionStatus)
 import OpenAI.V1.Embeddings (CreateEmbeddings, EmbeddingObject)
 import OpenAI.V1.Files (FileID, FileObject, UploadFile)
@@ -142,6 +143,7 @@ import qualified OpenAI.V1.Batches as Batches
 import qualified OpenAI.V1.Chat.Completions as Chat.Completions
 import qualified OpenAI.V1.Chat.Completions.Stream as Chat.Completions.Stream
 import qualified OpenAI.V1.ChatKit as ChatKit
+import qualified OpenAI.V1.Decisions as Decisions
 import qualified OpenAI.V1.Embeddings as Embeddings
 import qualified OpenAI.V1.Files as Files
 import qualified OpenAI.V1.FineTuning.Jobs as FineTuning.Jobs
@@ -218,6 +220,7 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
             :<|>  cancelResponse
             :<|>  listResponseInputItems_
             )
+      :<|>  createDecision
       :<|>  createEmbeddings_
       :<|>  (     createFineTuningJob
             :<|>  listFineTuningJobs_
@@ -665,6 +668,7 @@ data Methods = Methods
         -> (Responses.ResponseWithMetadata () -> IO ())
         -> (Either Text Responses.ResponseStreamEvent -> IO ())
         -> IO ()
+    , createDecision :: CreateDecision -> IO Decision
     , createFineTuningJob :: CreateFineTuningJob -> IO JobObject
     , listFineTuningJobs
         :: Maybe Text
@@ -880,6 +884,7 @@ type API
             :<|>  Chat.Completions.API
             :<|>  ChatKit.API
             :<|>  Responses.API
+            :<|>  Decisions.API
             :<|>  Embeddings.API
             :<|>  FineTuning.Jobs.API
             :<|>  Batches.API
