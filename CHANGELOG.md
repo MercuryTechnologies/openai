@@ -1,3 +1,8 @@
+3.0.0:
+
+- **BREAKING:** remove the Assistants API bindings (`OpenAI.V1.Assistants`, `OpenAI.V1.Threads`, `OpenAI.V1.Threads.Messages`, `OpenAI.V1.Threads.Runs`, `OpenAI.V1.Threads.Runs.Steps`, `OpenAI.V1.Message`) and their `Methods` fields. OpenAI shut down the Assistants API on August 26, 2026.
+- Add support for `/v1/decisions` via the new `OpenAI.V1.Decisions` module and the `createDecision` method.
+
 2.5.4:
 
 - Add `ReasoningEffort_None` support to chat completions, serialized as `"none"`.
