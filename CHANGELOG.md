@@ -1,3 +1,7 @@
+2.6.0:
+
+- Add support for `/v1/decisions` via the new `OpenAI.V1.Decisions` module and the `createDecision` method.
+
 2.5.4:
 
 - Add `ReasoningEffort_None` support to chat completions, serialized as `"none"`.
