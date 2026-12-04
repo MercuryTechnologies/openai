@@ -67,19 +67,13 @@ import OpenAI.V1.Images.Generations (CreateImage)
 import OpenAI.V1.Images.Image (ImageObject)
 import OpenAI.V1.Images.Variations (CreateImageVariation)
 import OpenAI.V1.ListOf (ListOf(..))
-import OpenAI.V1.Message (Message)
 import OpenAI.V1.Models (Model, ModelObject)
 import OpenAI.V1.Moderations (CreateModeration, Moderation)
 import OpenAI.V1.Order (Order)
 import OpenAI.V1.Responses (CreateResponse, InputItem, ResponseObject)
-import OpenAI.V1.Threads (ModifyThread, Thread, ThreadID, ThreadObject)
-import OpenAI.V1.Threads.Messages (MessageID, MessageObject, ModifyMessage)
-import OpenAI.V1.Threads.Runs.Steps (RunStepObject(..), StepID)
 import Servant.Client (ClientEnv)
 import Servant.Multipart.Client ()
 
-import OpenAI.V1.Assistants
-    (AssistantID, AssistantObject, CreateAssistant, ModifyAssistant)
 import OpenAI.V1.ChatKit
     ( CancelChatSession
     , CreateChatKitSession
@@ -93,14 +87,6 @@ import OpenAI.V1.FineTuning.Jobs
     , EventObject
     , FineTuningJobID
     , JobObject
-    )
-import OpenAI.V1.Threads.Runs
-    ( CreateRun
-    , CreateThreadAndRun
-    , ModifyRun
-    , RunID
-    , RunObject
-    , SubmitToolOutputsToRun
     )
 import OpenAI.V1.Uploads
     ( AddUploadPart
@@ -137,7 +123,6 @@ import qualified Data.Text.Encoding as Text.Encoding
 import qualified Network.HTTP.Client as HTTP.Client
 import qualified Network.HTTP.Client.TLS as TLS
 import qualified Network.HTTP.Types.Status as Status
-import qualified OpenAI.V1.Assistants as Assistants
 import qualified OpenAI.V1.Audio as Audio
 import qualified OpenAI.V1.Batches as Batches
 import qualified OpenAI.V1.Chat.Completions as Chat.Completions
@@ -151,10 +136,6 @@ import qualified OpenAI.V1.Images as Images
 import qualified OpenAI.V1.Models as Models
 import qualified OpenAI.V1.Moderations as Moderations
 import qualified OpenAI.V1.Responses as Responses
-import qualified OpenAI.V1.Threads as Threads
-import qualified OpenAI.V1.Threads.Messages as Messages
-import qualified OpenAI.V1.Threads.Runs as Threads.Runs
-import qualified OpenAI.V1.Threads.Runs.Steps as Threads.Runs.Steps
 import qualified OpenAI.V1.Uploads as Uploads
 import qualified OpenAI.V1.VectorStores as VectorStores
 import qualified OpenAI.V1.VectorStores.FileBatches as VectorStores.FileBatches
@@ -256,45 +237,6 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
       :<|>  (     createModeration
             )
       :<|>  (   (\x -> x "assistants=v2")
-            ->  (     createAssistant
-                :<|>  listAssistants_
-                :<|>  retrieveAssistant
-                :<|>  modifyAssistant
-                :<|>  deleteAssistant
-                )
-            )
-      :<|>  (   (\x -> x "assistants=v2")
-            ->  (     createThread
-                :<|>  retrieveThread
-                :<|>  modifyThread
-                :<|>  deleteThread
-                )
-            )
-      :<|>  (   (\x -> x "assistants=v2")
-            ->  (     createMessage
-                :<|>  listMessages_
-                :<|>  retrieveMessage
-                :<|>  modifyMessage
-                :<|>  deleteMessage
-                )
-            )
-      :<|>  (   (\x -> x "assistants=v2")
-            ->  (     createRun
-                :<|>  createThreadAndRun
-                :<|>  listRuns_
-                :<|>  retrieveRun
-                :<|>  modifyRun
-                :<|>  submitToolOutputsToRun
-                :<|>  cancelRun
-                )
-            )
-      :<|>  (   (\x -> x "assistants=v2")
-            ->  (     listRunSteps_
-                :<|>  retrieveRunStep
-                )
-            )
-
-      :<|>  (   (\x -> x "assistants=v2")
             ->  (     createVectorStore
                 :<|>  listVectorStores_
                 :<|>  retrieveVectorStore
@@ -348,10 +290,6 @@ makeMethods clientEnv token organizationID projectID = Methods{..}
     createImageEdit a = toVector (createImageEdit_ (boundary, a))
     createImageVariation a = toVector (createImageVariation_ (boundary, a))
     listModels = toVector listModels_
-    listAssistants a b c d = toVector (listAssistants_ a b c d)
-    listMessages a = toVector (listMessages_ a)
-    listRuns a b c d e = toVector (listRuns_ a b c d e)
-    listRunSteps a b c d e f g = toVector (listRunSteps_ a b c d e f g)
     listVectorStores a b c d = toVector (listVectorStores_ a b c d)
     listVectorStoreFiles a b c d e f =
         toVector (listVectorStoreFiles_ a b c d e f)
@@ -730,82 +668,6 @@ data Methods = Methods
     , retrieveModel :: Model -> IO ModelObject
     , deleteModel :: Model -> IO DeletionStatus
     , createModeration :: CreateModeration -> IO Moderation
-    , createAssistant :: CreateAssistant -> IO AssistantObject
-    , listAssistants
-        :: Maybe Natural
-        -- ^ limit
-        -> Maybe Order
-        -- ^ order
-        -> Maybe Text
-        -- ^ after
-        -> Maybe Text
-        -- ^ before
-        -> IO (Vector AssistantObject)
-    , retrieveAssistant :: AssistantID -> IO AssistantObject
-    , modifyAssistant :: AssistantID -> ModifyAssistant -> IO AssistantObject
-    , deleteAssistant :: AssistantID -> IO DeletionStatus
-    , createThread :: Thread -> IO ThreadObject
-    , retrieveThread :: ThreadID -> IO ThreadObject
-    , modifyThread :: ThreadID -> ModifyThread -> IO ThreadObject
-    , deleteThread :: ThreadID -> IO DeletionStatus
-    , createMessage :: ThreadID -> Message -> IO MessageObject
-    , listMessages :: ThreadID -> IO (Vector MessageObject)
-    , retrieveMessage :: ThreadID -> MessageID -> IO MessageObject
-    , modifyMessage
-        :: ThreadID -> MessageID -> ModifyMessage -> IO MessageObject
-    , deleteMessage :: ThreadID -> MessageID -> IO DeletionStatus
-    , createRun
-        :: ThreadID
-        -- ^
-        -> Maybe Text
-        -- ^ include[]
-        -> CreateRun
-        -- ^
-        -> IO RunObject
-    , createThreadAndRun :: CreateThreadAndRun -> IO RunObject
-    , listRuns
-        :: ThreadID
-        -- ^
-        -> Maybe Natural
-        -- ^ limit
-        -> Maybe Order
-        -- ^ order
-        -> Maybe Text
-        -- ^ after
-        -> Maybe Text
-        -- ^ before
-        -> IO (Vector RunObject)
-    , retrieveRun :: ThreadID -> RunID -> IO RunObject
-    , modifyRun :: ThreadID -> RunID -> ModifyRun -> IO RunObject
-    , submitToolOutputsToRun
-        :: ThreadID -> RunID -> SubmitToolOutputsToRun -> IO RunObject
-    , cancelRun :: ThreadID -> RunID -> IO RunObject
-    , listRunSteps
-        :: ThreadID
-        -- ^
-        -> RunID
-        -- ^
-        -> Maybe Natural
-        -- ^ limit
-        -> Maybe Order
-        -- ^ order
-        -> Maybe Text
-        -- ^ after
-        -> Maybe Text
-        -- ^ before
-        -> Maybe Text
-        -- ^ include[]
-        -> IO (Vector RunStepObject)
-    , retrieveRunStep
-        :: ThreadID
-        -- ^
-        -> RunID
-        -- ^
-        -> StepID
-        -- ^
-        -> Maybe Text
-        -- ^ include[]
-        -> IO RunStepObject
     , retrieveResponse :: Text -> IO ResponseObject
     , cancelResponse :: Text -> IO ResponseObject
     , listResponseInputItems :: Text -> IO (Vector InputItem)
@@ -893,11 +755,6 @@ type API
         :<|>  Uploads.API
         :<|>  Models.API
         :<|>  Moderations.API
-        :<|>  Assistants.API
-        :<|>  Threads.API
-        :<|>  Messages.API
-        :<|>  Threads.Runs.API
-        :<|>  Threads.Runs.Steps.API
         :<|>  VectorStores.API
         :<|>  VectorStores.Files.API
         :<|>  VectorStores.FileBatches.API

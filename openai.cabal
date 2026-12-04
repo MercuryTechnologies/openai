@@ -47,7 +47,6 @@ library
                       , unordered-containers
                       , vector
     exposed-modules:    OpenAI.V1
-                        OpenAI.V1.Assistants
                         OpenAI.V1.Audio
                         OpenAI.V1.Audio.Speech
                         OpenAI.V1.Audio.Transcriptions
@@ -71,16 +70,11 @@ library
                         OpenAI.V1.Images.ResponseFormat
                         OpenAI.V1.Images.Variations
                         OpenAI.V1.ListOf
-                        OpenAI.V1.Message
                         OpenAI.V1.Models
                         OpenAI.V1.Moderations
                         OpenAI.V1.Order
                         OpenAI.V1.ResponseFormat
                         OpenAI.V1.Responses
-                        OpenAI.V1.Threads
-                        OpenAI.V1.Threads.Messages
-                        OpenAI.V1.Threads.Runs
-                        OpenAI.V1.Threads.Runs.Steps
                         OpenAI.V1.Tool
                         OpenAI.V1.ToolCall
                         OpenAI.V1.ToolResources
